@@ -1,0 +1,73 @@
+services:
+  # Service honeypot principal
+  honeypot-platform:
+    build: 
+      context: ./honeypot
+      dockerfile: Dockerfile
+    container_name: honeypot-platform
+    restart: unless-stopped
+    ports:
+      - "2223:22"   # SSH
+      - "8080:80"   # HTTP
+      - "2121:21"   # FTP
+    volumes:
+      - ./logs:/var/log/honeypot
+    security_opt:
+      - "seccomp=./honeypot/honeypot-seccomp.json"
+      - "no-new-privileges"
+    cap_drop:
+      - ALL
+    depends_on:
+      - elasticsearch
+      - logstash
+      - kibana
+
+  # Service Elasticsearch
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:6.8.13
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - "cluster.routing.allocation.disk.threshold_enabled=false"
+      - "cluster.routing.allocation.node_concurrent_recoveries=6"
+      - "cluster.routing.allocation.disk.watermark.low=30mb"
+      - "cluster.routing.allocation.disk.watermark.high=20mb"
+      - "cluster.routing.allocation.disk.watermark.flood_stage=10mb"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  # Service Logstash
+  logstash:
+    image: docker.elastic.co/logstash/logstash:6.8.13
+    container_name: logstash
+    ports:
+      - "5044:5044"
+      - "9600:9600"
+    volumes:
+      - ./logs:/var/log/honeypot:ro
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - logstashdata:/usr/share/logstash/data  # Added for sincedb persistence
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+
+  # Service Kibana
+  kibana:
+    image: docker.elastic.co/kibana/kibana:6.8.13
+    container_name: kibana
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+
+volumes:
+  esdata:
+  logstashdata:  # Added for Logstash sincedb persistence

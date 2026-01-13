@@ -1,0 +1,35 @@
+#include <tunables/global>
+
+profile docker-honeypot-platform-profile flags=(attach_disconnected, complain) {
+  #include <abstractions/base>
+  #include <abstractions/python>
+
+  # Allow basic file operations
+  /app/** mrklix,
+  /usr/lib/python3*/** mrklix,
+  /usr/local/lib/python3*/** mrklix,
+  
+  # Allow reading of system files
+  /etc/** r,
+  /proc/** r,
+  /sys/** r,
+  
+  # Allow network operations
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  
+  # Allow logging
+  /var/log/honeypot/** rwkl,
+  
+  # Allow necessary capabilities
+  capability net_bind_service,
+  capability setuid,
+  capability setgid,
+
+  # Deny dangerous operations
+  deny /bin/sh rmk,
+  deny /bin/bash rmk,
+  deny /usr/bin/python* wl -> /tmp/**,
+}
